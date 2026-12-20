@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Букет из песка 3D</title>
+<meta name="claude:search" content="Трёхмерная анимация: роскошный букет из роз, пионов и ромашек собирается из тысяч маленьких кубиков-вокселей, которые сыплются сверху как песок. Букет можно вращать мышью или пальцем и приближать колесом. Похоже на воксельный арт в стиле Minecraft.">
+<style>
+:root{--bg1:#2a1233;--bg2:#0d0713;--fg:#f6e9ef;--muted:#c9a9bd;color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden}
+body{background:radial-gradient(ellipse at 50% 40%,var(--bg1),var(--bg2) 72%);color:var(--fg);font-family:"Cormorant Garamond",Georgia,"Times New Roman",serif}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+.top{position:fixed;top:calc(env(safe-area-inset-top,0px) + 14px);left:0;right:0;text-align:center;pointer-events:none}
+h1{font-weight:500;font-size:clamp(26px,5vw,38px);margin:0;letter-spacing:.04em}
+.top p{margin:4px 0 0;color:var(--muted);font-size:17px}
+.row{position:fixed;bottom:calc(env(safe-area-inset-bottom,0px) + 18px);left:0;right:0;display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+button{font:inherit;font-size:24px;line-height:1;width:48px;height:48px;padding:0!important;color:var(--fg);background:rgba(255,143,179,.16);border:1px solid rgba(255,143,179,.5);padding:9px 20px;border-radius:999px;cursor:pointer;backdrop-filter:blur(6px)}
+button:hover{background:rgba(255,143,179,.32)}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const V=0.05,G=0.012;
+const cv=document.getElementById('c');
+const renderer=new THREE.WebGLRenderer({canvas:cv,antialias:true,alpha:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(40,1,.1,100);
+scene.add(new THREE.AmbientLight(0xffffff,.62));
+const L1=new THREE.DirectionalLight(0xfff0e0,.85);L1.position.set(3,6,5);scene.add(L1);
+const L2=new THREE.DirectionalLight(0xff7aa8,.35);L2.position.set(-4,2,-3);scene.add(L2);
+const sh=new THREE.Mesh(new THREE.CircleGeometry(1.1,40),new THREE.MeshBasicMaterial({color:0,transparent:true,opacity:.4}));
+sh.rotation.x=-Math.PI/2;sh.position.y=-.02;scene.add(sh);
+
+let seed=Date.now()%100000,rnd,mesh,N=0,frame=0,running=false;
+let X,Y,Z,TX,TY,TZ,VY,DEL,OX,OZ,SY,ACT,DONE,M;
+function mulberry(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+
+function build(){
+  rnd=mulberry(seed);
+  const map=new Map(),R=(a,b)=>a+rnd()*(b-a),col=new THREE.Color();
+  const add=(x,y,z,h,s,l)=>{
+    const ix=Math.round(x/V),iy=Math.round(y/V),iz=Math.round(z/V);
+    col.setHSL(h/360,s/100,Math.min(.97,Math.max(.03,(l+R(-3,3))/100)));
+    map.set(ix+512+(iy+512)*1024+(iz+512)*1048576,[ix*V,iy*V,iz*V,col.r,col.g,col.b]);
+  };
+  const cr=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+  const nm=a=>{const l=Math.hypot(a[0],a[1],a[2]);return[a[0]/l,a[1]/l,a[2]/l]};
+  const blob=(cx,cy,cz,rx,ry,rz,h,s,l,n)=>{for(let i=0;i<n;i++){const d=nm([R(-1,1),R(-1,1),R(-1,1)]);add(cx+d[0]*rx,cy+d[1]*ry,cz+d[2]*rz,h,s,l)}};
+
+  // wrapping cone
+  for(let i=0;i<16000;i++){
+    const a=R(0,6.283),ymax=2+.09*Math.sin(a*7),y=R(0,ymax),r=y*.42;
+    add(Math.cos(a)*r,y,Math.sin(a)*r,28,45,66+9*Math.sin(a*3+y*2)+(y>ymax-.08?8:0));
+  }
+  // ribbon
+  for(let i=0;i<2500;i++){const a=R(0,6.283),y=R(.95,1.1),r=y*.42+.03;add(Math.cos(a)*r,y,Math.sin(a)*r,345,80,38)}
+  const zf=.52;
+  blob(-.2,1.06,zf,.17,.09,.05,345,85,42,260);blob(.2,1.06,zf,.17,.09,.05,345,85,42,260);
+  blob(0,1.04,zf+.02,.06,.06,.05,345,85,34,90);
+  for(let i=0;i<260;i++){const s=R(0,1),side=i%2?1:-1;add(side*(.05+s*.13)+R(-.03,.03),1-s*.55,zf-.03*s+R(0,.02),345,80,36)}
+
+  // flower layout
+  const base=[0,1.7,0],fl=[],NF=38;
+  for(let i=0;i<NF;i++){
+    const th=1.25*Math.sqrt((i+.5)/NF),ph=i*2.39996,Rr=1.15+R(-.05,.05);
+    const n=[Math.sin(th)*Math.cos(ph),Math.cos(th),Math.sin(th)*Math.sin(ph)];
+    const u=nm(cr(n,Math.abs(n[1])>.95?[1,0,0]:[0,1,0])),v=cr(n,u);
+    fl.push({c:[n[0]*Rr,2.2+n[1]*Rr,n[2]*Rr],n,u,v,r:R(.27,.36)});
+  }
+  // stems
+  for(const f of fl){
+    const c=f.c,k=[c[0]*.3,(1.7+c[1])/2,c[2]*.3];
+    for(let j=0;j<70;j++){const t=j/69,a=(1-t)*(1-t),b=2*t*(1-t),d=t*t;
+      add(a*base[0]+b*k[0]+d*c[0]+R(-.02,.02),a*base[1]+b*k[1]+d*c[1],a*base[2]+b*k[2]+d*c[2]+R(-.02,.02),125,40,26)}
+  }
+  // leaves
+  for(let i=0;i<20;i++){
+    const ph=i/20*6.283+R(-.1,.1),p0=[Math.cos(ph)*.7,1.95,Math.sin(ph)*.7],d=nm([Math.cos(ph)*.8,R(.35,.7),Math.sin(ph)*.8]);
+    const sd=nm(cr(d,[0,1,0])),Ln=R(.8,1.05),W=R(.16,.22);
+    for(let j=0;j<650;j++){
+      const s=R(0,1),t=R(-1,1),w=W*Math.pow(Math.sin(Math.PI*s),.8);
+      add(p0[0]+d[0]*s*Ln+sd[0]*t*w,p0[1]+d[1]*s*Ln+t*t*.02-.25*s*s,p0[2]+d[2]*s*Ln+sd[2]*t*w,R(115,140),48,22+s*8+(Math.abs(t)<.08?7:0));
+    }
+  }
+  // lavender
+  for(let i=0;i<9;i++){
+    const th=R(.1,1.1),ph=R(0,6.283),d=[Math.sin(th)*Math.cos(ph),Math.cos(th),Math.sin(th)*Math.sin(ph)];
+    const e=[d[0]*1.55,2.2+d[1]*1.55,d[2]*1.55],st=[d[0]*.8,2.2+d[1]*.8,d[2]*.8];
+    for(let j=0;j<40;j++){const t=j/39;add(st[0]+(e[0]-st[0])*t,st[1]+(e[1]-st[1])*t,st[2]+(e[2]-st[2])*t,110,35,30)}
+    const hh=R(260,282);
+    for(let k=0;k<10;k++)for(let m=0;m<4;m++)add(e[0]-d[0]*k*.05+R(-.04,.04),e[1]-d[1]*k*.05+R(-.04,.04),e[2]-d[2]*k*.05+R(-.04,.04),hh,55,R(50,68));
+  }
+  // baby's breath
+  for(let i=0;i<12;i++){
+    const th=R(0,1.2),ph=R(0,6.283),Rr=R(1.35,1.5),c=[Math.sin(th)*Math.cos(ph)*Rr,2.2+Math.cos(th)*Rr,Math.sin(th)*Math.sin(ph)*Rr];
+    for(let k=0;k<30;k++)add(c[0]+R(-.14,.14),c[1]+R(-.14,.14),c[2]+R(-.14,.14),R(330,360),R(0,30),R(92,98));
+  }
+  // flowers
+  const pal=[[340,75],[350,70],[12,85],[330,55],[285,40],[38,90],[0,70],[18,45],[300,50]];
+  for(let fi=0;fi<fl.length;fi++){
+    const f=fl[fi],{c,u,v,n}=f,t=rnd(),p=pal[Math.floor(rnd()*pal.length)],r=f.r;
+    const loc=(x,y,z)=>[c[0]+u[0]*x+v[0]*y+n[0]*z,c[1]+u[1]*x+v[1]*y+n[1]*z,c[2]+u[2]*x+v[2]*y+n[2]*z];
+    if(t<.74){
+      const peony=t<.34,lobes=peony?8:5,layers=peony?5:6,rr=peony?r*1.12:r;
+      for(let k=0;k<layers;k++){
+        const rho=rr*(1-k*.11),tmax=1.5-k*.08,cnt=Math.ceil(5000*rho*rho);
+        for(let j=0;j<cnt;j++){
+          const th=Math.acos(1-rnd()*(1-Math.cos(tmax))),ph=R(0,6.283),w=1+.14*Math.sin(lobes*ph+k*1.3),sx=rho*Math.sin(th)*w;
+          const q=loc(sx*Math.cos(ph),sx*Math.sin(ph),rho*Math.cos(th)*.75+k*.1*rr);
+          const seam=Math.abs(Math.sin(lobes*ph*.5+k))>.93?6:0;
+          add(q[0],q[1],q[2],p[0]+R(-4,4),p[1],(peony?46:36)+k*4+(th/tmax)*12-seam);
+        }
+      }
+    }else{
+      for(let i=0;i<14;i++){
+        const a=i/14*6.283;
+        for(let j=0;j<70;j++){
+          const s=R(.2,1)*r,tt=R(-1,1)*.13*r*(1-s/r*.4),x=s*Math.cos(a)-tt*Math.sin(a),y=s*Math.sin(a)+tt*Math.cos(a),q=loc(x,y,.15*r*(s/r)+R(0,.01));
+          add(q[0],q[1],q[2],48,35,92);
+        }
+      }
+      for(let j=0;j<260;j++){
+        const th=R(0,1.4),ph=R(0,6.283),q=loc(.24*r*Math.sin(th)*Math.cos(ph),.24*r*Math.sin(th)*Math.sin(ph),.24*r*Math.cos(th)+.08*r);
+        add(q[0],q[1],q[2],45,95,50);
+      }
+    }
+  }
+  // particles
+  if(mesh){scene.remove(mesh);mesh.geometry.dispose();mesh.material.dispose()}
+  N=map.size;
+  mesh=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),new THREE.MeshLambertMaterial(),N);
+  mesh.frustumCulled=false;scene.add(mesh);
+  X=new Float32Array(N);Y=new Float32Array(N);Z=new Float32Array(N);TX=new Float32Array(N);TY=new Float32Array(N);TZ=new Float32Array(N);
+  VY=new Float32Array(N);DEL=new Float32Array(N);OX=new Float32Array(N);OZ=new Float32Array(N);SY=new Float32Array(N);
+  ACT=new Uint8Array(N);DONE=new Uint8Array(N);M=mesh.instanceMatrix.array;
+  const cc=new THREE.Color();let i=0;
+  for(const e of map.values()){
+    TX[i]=e[0];TY[i]=e[1];TZ[i]=e[2];cc.setRGB(e[3],e[4],e[5]);mesh.setColorAt(i,cc);
+    M[i*16]=M[i*16+5]=M[i*16+10]=V*.98;M[i*16+15]=1;i++;
+  }
+  mesh.instanceColor.needsUpdate=true;
+  reset();
+}
+function reset(){
+  for(let i=0;i<N;i++){
+    ACT[i]=0;DONE[i]=0;VY[i]=0;DEL[i]=TY[i]*38+Math.random()*50;SY[i]=TY[i]+5+Math.random()*2;
+    OX[i]=(Math.random()-.5)*1.4;OZ[i]=(Math.random()-.5)*1.4;M[i*16+13]=1000;
+  }
+  mesh.instanceMatrix.needsUpdate=true;frame=0;running=true;
+}
+function step(){
+  frame++;let busy=false;
+  for(let i=0;i<N;i++){
+    if(DONE[i])continue;busy=true;
+    if(frame<DEL[i])continue;
+    if(!ACT[i]){ACT[i]=1;Y[i]=SY[i]}
+    VY[i]+=G;Y[i]-=VY[i];
+    if(Y[i]<=TY[i]){Y[i]=TY[i];VY[i]=-VY[i]*.15;if(Math.abs(VY[i])<.03)DONE[i]=1}
+    const k=DONE[i]?1:Math.max(0,Math.min(1,(SY[i]-Y[i])/(SY[i]-TY[i])));
+    const o=i*16;M[o+12]=TX[i]+OX[i]*(1-k);M[o+13]=Y[i];M[o+14]=TZ[i]+OZ[i]*(1-k);
+  }
+  mesh.instanceMatrix.needsUpdate=true;running=busy;
+}
+// camera
+let th=.5,ph=1.22,dist=8.5,drag=false,px=0,py=0,sx=0,sy=0,lt=0;
+cv.addEventListener('pointerdown',e=>{drag=true;px=sx=e.clientX;py=sy=e.clientY;cv.setPointerCapture(e.pointerId);cv.style.cursor='grabbing'});
+cv.addEventListener('pointerup',e=>{drag=false;cv.style.cursor='grab';if(Math.hypot(e.clientX-sx,e.clientY-sy)<6){const t=performance.now();if(t-lt<350){seed=Math.floor(Math.random()*1e6);build();lt=0}else lt=t}});
+cv.addEventListener('pointermove',e=>{if(!drag)return;th-=(e.clientX-px)*.008;ph=Math.max(.35,Math.min(1.75,ph-(e.clientY-py)*.006));px=e.clientX;py=e.clientY});
+cv.addEventListener('wheel',e=>{e.preventDefault();dist=Math.max(4.5,Math.min(13,dist+e.deltaY*.005))},{passive:false});
+function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}
+addEventListener('resize',resize);resize();
+function loop(){
+  if(running)step();
+  if(!drag)th+=.002;
+  const ty=1.9;
+  cam.position.set(dist*Math.sin(ph)*Math.sin(th),ty+dist*Math.cos(ph),dist*Math.sin(ph)*Math.cos(th));
+  cam.lookAt(0,ty,0);renderer.render(scene,cam);requestAnimationFrame(loop);
+}
+build();loop();
+</script>
+</body>
+</html>
